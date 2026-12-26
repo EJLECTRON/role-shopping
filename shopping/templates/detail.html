@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}{{ list.name }}{% endblock %}
+{% load static %}
+{% block content %}
+  <script defer src="{% static 'list.js' %}"></script>
+  <div class="save-error" role="alert" hidden>
+    <span></span><button type="button" class="link">Dismiss</button>
+  </div>
+  <template id="item-editor">
+    <input name="name" maxlength="120" required aria-label="Item name">
+    <button class="primary" name="action" value="edit">Save</button>
+    <button class="link cancel" type="button">Cancel</button>
+  </template>
+  {% url 'manage' list.pk as manage %}
+  <a class="back" href="{% url 'home' %}">‹ All lists</a>
+  <h1>{{ list.name }}</h1>
+  <div class="meta">{% if is_master %}List master · {% endif %}<span aria-live="polite">{{ bought }} of {{ total }} bought</span></div>
+  {% if is_master %}
+    <details class="sharing" {% if request.GET.sharing %}open{% endif %}>
+      <summary>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0m3-14v6m-3-3h6"/></svg>
+        Share list<span class="member-count">{% if members %}({{ members|length }}){% endif %}</span>
+      </summary>
+      <p>Everyone you add can edit items, rename the list and delete it for everyone. Only you can manage access.</p>
+      <form method="post" action="{{ manage }}" class="row share">
+        {% csrf_token %}
+        <input required name="username" maxlength="32" aria-label="Tote username" placeholder="Tote username" autocomplete="off">
+        <button class="primary" name="action" value="share">Share</button>
+      </form>
+      {% for member in members %}
+        {% include "member.html" %}
+      {% endfor %}
+    </details>
+  {% endif %}
+  <form method="post" class="row add">
+    {% csrf_token %}
+    <input name="name" maxlength="120" required aria-label="Item" placeholder="e.g. 6 eggs">
+    <button class="primary" name="action" value="add">Add item</button>
+  </form>
+  <p class="hint">Drag items by the dots or tap the dots to choose a shopper.</p>
+  <div class="board">
+    {% for group in groups %}
+      {% include "basket.html" %}
+    {% endfor %}
+  </div>
+  <dialog id="move" aria-labelledby="move-title">
+    <form method="dialog" class="row">
+      <h2 id="move-title">Move item</h2>
+      <button class="link">Cancel</button>
+    </form>
+    <form method="post" action="{% url 'detail' list.pk %}" id="assignment">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="move">
+      <input type="hidden" name="item">
+      {% for group in groups %}
+        <button name="assignee" value="{{ group.person.username }}">
+          {% if group.person %}@{{ group.person.username }}{% if group.person == user %} (you){% endif %}{% else %}Unassigned{% endif %}
+        </button>
+      {% endfor %}
+    </form>
+  </dialog>
+  <details class="settings">
+    <summary>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>
+      List settings
+    </summary>
+    <form method="post" class="row" action="{{ manage }}">
+      {% csrf_token %}
+      <input name="name" maxlength="80" aria-label="List name" value="{{ list.name }}" required>
+      <button class="primary" name="action" value="rename">Rename</button>
+    </form>
+    <form method="post" action="{{ manage }}" data-confirm="Delete this list and all its items for everyone?">
+      {% csrf_token %}
+      <button class="link danger" name="action" value="delete">Delete list for everyone</button>
+    </form>
+  </details>
+{% endblock %}

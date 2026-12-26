@@ -1,0 +1,30 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Shopping lists{% endblock %} · Tote</title>
+  <link rel="icon" href="{% static 'basket.svg' %}">
+  <link rel="stylesheet" href="{% static 'tote.css' %}">
+  <script defer src="{% static 'tote.js' %}"></script>
+</head>
+<body>
+  {% block page %}
+  <header>
+    <nav>
+      {% include "brand.html" %}
+      <form method="post" action="{% url 'logout' %}">
+        {% csrf_token %}
+        <span>{{ user.username }}</span>
+        <button class="link">Sign out</button>
+      </form>
+    </nav>
+  </header>
+  <main class="workspace">
+    {% for message in messages %}<p role="alert">{{ message }}</p>{% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+  {% endblock %}
+</body>
+</html>

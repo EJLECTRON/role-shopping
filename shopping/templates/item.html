@@ -1,0 +1,22 @@
+<form method="post" action="{% url 'detail' list.pk %}" class="row item {% if item.bought %}done{% endif %}" id="item-{{ item.pk }}">
+  {% csrf_token %}
+  <input type="hidden" name="item" value="{{ item.pk }}">
+  {% if request.method == "GET" and request.GET.edit == item.pk|stringformat:"s" %}
+    <input name="name" maxlength="120" required aria-label="Item name" value="{{ item.name }}" autofocus>
+    <button class="primary" name="action" value="edit">Save</button>
+    <a href="{% url 'detail' list.pk %}#item-{{ item.pk }}">Cancel</a>
+  {% else %}
+    <button type="button" class="grip" aria-label="Move {{ item.name }}" aria-haspopup="dialog" title="Drag or choose a person">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01" stroke-width="3.5"/></svg>
+    </button>
+    <button class="check" name="action" value="{% if item.bought %}restore{% else %}buy{% endif %}" role="checkbox" aria-checked="{{ item.bought|yesno:'true,false' }}">
+      <span aria-hidden="true">{% if item.bought %}✓{% endif %}</span>{{ item.name }}
+    </button>
+    <a class="edit" data-name="{{ item.name }}" href="?edit={{ item.pk }}#item-{{ item.pk }}" aria-label="Edit {{ item.name }}">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 21l5-1L21 7l-4-4L4 16ZM14 6l4 4"/></svg>
+    </a>
+    <button name="action" value="remove" class="remove" aria-label="Remove {{ item.name }}">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15m-9 4v7m4-7v7"/></svg>
+    </button>
+  {% endif %}
+</form>

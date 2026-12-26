@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% load static %}
+{% block content %}
+  <h1>Shopping lists</h1>
+  <form method="post" class="row add">
+    {% csrf_token %}
+    <input required name="name" maxlength="80" placeholder="New list name" aria-label="New list name">
+    <button class="primary">Create list</button>
+  </form>
+  {% for list in lists %}
+    <a class="row entry" href="{% url 'detail' list.pk %}">
+      <div>
+        <strong>{{ list.name }}</strong>
+        <small>{% if list.owner == user %}You are the list master{% else %}Shared by {{ list.owner.username }}{% endif %}</small>
+      </div>
+      <span>{{ list.remaining }} left</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+    </a>
+  {% empty %}
+    <div class="empty">
+      <img width="200" src="{% static 'market.svg' %}" alt="">
+      <h2>Start your first list</h2>
+      <p>Give it a name above, then add items or share it with friends.</p>
+    </div>
+  {% endfor %}
+{% endblock %}
