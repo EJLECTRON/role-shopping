@@ -39,7 +39,7 @@
     <button class="primary" name="action" value="add">Add item</button>
   </form>
   <div class="row hint">
-    <p>Drag items or sublists by the dots. Tap the dots to choose a destination.</p>
+    <p>Drag the dots to reorder or move items. Tap to choose a destination.</p>
     <button type="button" class="primary" id="fold-all" aria-controls="baskets" hidden>Collapse all</button>
   </div>
   <div class="board" id="baskets" data-viewer="{{ user.username }}">
@@ -56,6 +56,7 @@
       {% csrf_token %}
       <input type="hidden" name="action" value="move">
       <input type="hidden" name="item">
+      <input type="hidden" name="before">
       <div class="destinations"></div>
     </form>
   </dialog>

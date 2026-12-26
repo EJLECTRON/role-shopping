@@ -38,6 +38,7 @@ function enableAssignments(board) {
   // are available immediately. Drag and tap use the same destination rules.
   function prepareMove(row) {
     const grouped = row.matches(".sublist");
+    assignment.elements.namedItem("before").value = "";
     assignment.querySelector("[name=action]").value = grouped ? "move-sublist" : "move";
     const source = assignment.querySelector("[name=item], [name=source]");
     source.name = grouped ? "source" : "item";
@@ -64,6 +65,28 @@ function enableAssignments(board) {
     }
     return buttons;
   }
+
+  function moveTo(row, target, before) {
+    const button = prepareMove(row).get(target);
+    if (!button) return;
+    if (row.matches(".item")) {
+      button.disabled = false;
+      assignment.elements.namedItem("before").value = before?.elements.namedItem("item").value || "";
+    }
+    if (!button.disabled) assignment.requestSubmit(button);
+  }
+
+  board.addEventListener("keydown", event => {
+    const grip = event.target.closest(".item .grip");
+    if (!grip || !event.altKey || !["ArrowUp", "ArrowDown"].includes(event.key)) return;
+    event.preventDefault();
+    const row = grip.form;
+    const rows = Array.from(row.parentElement.querySelectorAll(".item"));
+    const index = rows.indexOf(row);
+    const up = event.key === "ArrowUp";
+    if (!rows[index + (up ? -1 : 1)]) return;
+    moveTo(row, row.closest(".sublist, .basket"), rows[up ? index - 1 : index + 2]);
+  });
 
   board.addEventListener("click", event => {
     if (suppressClick && event.detail) {
@@ -94,8 +117,29 @@ function enableAssignments(board) {
   function highlightTarget() {
     const target = document.elementFromPoint(drag.x, drag.y)?.closest(".sublist, .basket");
     drag.target?.classList.remove("drop-target");
-    drag.target = canMove(drag.row, target) ? target : null;
-    drag.target?.classList.add("drop-target");
+    drag.marker?.classList.remove("insert-before", "insert-after");
+    drag.target = drag.before = drag.marker = null;
+    if (!target) return;
+    const same = drag.row.parentElement.closest(".sublist, .basket") === target;
+    if (drag.row.matches(".sublist") || !target.open) {
+      if (!canMove(drag.row, target)) return;
+    } else {
+      const rows = Array.from(target.querySelectorAll(":scope > .loose > .item"));
+      const index = rows.indexOf(drag.row);
+      if (same) rows.splice(index, 1);
+      const before = rows.find((row, i) => {
+        const rect = row.getBoundingClientRect();
+        // Dropping near a row's center should swap places with that row.
+        const bias = same ? (i < index ? 6 : -6) : 0;
+        return drag.y < rect.top + rect.height / 2 + bias;
+      });
+      if (same && rows[index] === before) return;
+      drag.before = before;
+      drag.marker = before || rows.at(-1);
+      drag.marker?.classList.add(before ? "insert-before" : "insert-after");
+    }
+    drag.target = target;
+    if (!drag.marker) target.classList.add("drop-target");
   }
 
   // Keep distant shoppers reachable while dragging on short screens.
@@ -134,15 +178,15 @@ function enableAssignments(board) {
 
   function finish(event) {
     if (!drag || (event && drag.id !== event.pointerId)) return;
-    const {row, target, preview, frame} = drag;
+    const {row, target, preview, frame, marker, before} = drag;
     drag = null;
     cancelAnimationFrame(frame);
     preview?.remove();
     row.classList.remove("dragging");
     target?.classList.remove("drop-target");
+    marker?.classList.remove("insert-before", "insert-after");
     if (event?.type === "pointerup" && target) {
-      const button = prepareMove(row).get(target);
-      if (button && !button.disabled) assignment.requestSubmit(button);
+      moveTo(row, target, before);
     }
   }
 

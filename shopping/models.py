@@ -57,10 +57,11 @@ class Item(models.Model):
     )
     assignee = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL)
     bought = models.BooleanField(default=False)
+    position = models.PositiveIntegerField(default=0)
     created = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ["bought", "created"]
+        ordering = ["position", "created", "pk"]
         # A grouped item inherits its shopper from the sublist.
         constraints = [
             models.CheckConstraint(

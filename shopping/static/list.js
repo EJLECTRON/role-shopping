@@ -146,7 +146,11 @@
       case "move": {
         const target = data.has("sublist") ? document.getElementById("sublist-" + data.get("sublist")) :
           basketFor(data.get("assignee"));
-        target.querySelector(".loose").append(document.getElementById("item-" + data.get("item")));
+        const row = document.getElementById("item-" + data.get("item"));
+        const before = document.getElementById("item-" + data.get("before"));
+        const focus = row.contains(document.activeElement) ? document.activeElement : null;
+        target.querySelector(".loose").insertBefore(row, before);
+        focus?.focus({preventScroll: true});
         break;
       }
       case "move-sublist":

@@ -6,7 +6,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView
 from django.core.cache import cache
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count, Max, Q
 from django.http import Http404, HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
@@ -105,6 +105,40 @@ def empty_basket(person):
     return {"person": person, "items": [], "sublists": [], "count": 0, "bought": 0}
 
 
+def next_position(items):
+    return items.aggregate(last=Max("position", default=-1))["last"] + 1
+
+
+def append_loose_items(shopping_list, rows, assignee=None):
+    start = next_position(shopping_list.items.filter(assignee=assignee, sublist=None))
+    rows = list(rows)
+    for index, row in enumerate(rows, start):
+        row.position = index
+        row.assignee = assignee
+        row.sublist = None
+    Item.objects.bulk_update(rows, ["position", "assignee", "sublist"])
+
+
+def place_item(item, before):
+    # The anchor must be another item in this exact destination.
+    siblings = item.shopping_list.items.filter(
+        assignee=item.assignee, sublist=item.sublist
+    ).exclude(pk=item.pk)
+    if not before:
+        item.position = next_position(siblings)
+        return
+    anchor = list_object(siblings, before)
+    rows = list(siblings)
+    item.position = rows.index(anchor)
+    rows.insert(item.position, item)
+    changed = []
+    for index, row in enumerate(rows):
+        if row.position != index:
+            row.position = index
+            changed.append(row)
+    Item.objects.bulk_update(changed, ["position"])
+
+
 def change_sublist(request, shopping_list):
     data = request.POST
     action = data["action"]
@@ -135,7 +169,7 @@ def change_sublist(request, shopping_list):
         sublist.assignee = shopper(shopping_list, data["assignee"])
         sublist.save(update_fields=["assignee"])
     elif action == "ungroup":
-        shopping_list.items.filter(sublist=sublist).update(sublist=None, assignee=sublist.assignee)
+        append_loose_items(shopping_list, shopping_list.items.filter(sublist=sublist), sublist.assignee)
         sublist.delete()
     else:
         return HttpResponseBadRequest()
@@ -148,6 +182,7 @@ def change_items(request, shopping_list):
         item = Item(shopping_list=shopping_list)
         if request.POST.get("sublist"):
             item.sublist = list_object(shopping_list.sublists, request.POST["sublist"])
+        item.position = next_position(shopping_list.items.filter(sublist=item.sublist, assignee=None))
     elif action in ("buy", "restore", "remove", "edit", "move"):
         item = list_object(shopping_list.items, request.POST.get("item"))
     else:
@@ -171,7 +206,8 @@ def change_items(request, shopping_list):
         else:
             item.sublist = None
             item.assignee = shopper(shopping_list, request.POST["assignee"])
-        item.save(update_fields=["assignee", "sublist"])
+        place_item(item, request.POST.get("before"))
+        item.save(update_fields=["assignee", "sublist", "position"])
         if not wants_json(request):
             return redirect(reverse("detail", args=[shopping_list.pk]) + f"#item-{item.pk}")
     elif action == "remove":
@@ -247,7 +283,7 @@ def manage(request, pk):
         membership = get_object_or_404(
             shopping_list.memberships, user__username=request.POST.get("username")
         )
-        shopping_list.items.filter(assignee=membership.user_id).update(assignee=None)
+        append_loose_items(shopping_list, shopping_list.items.filter(assignee=membership.user_id))
         shopping_list.sublists.filter(assignee=membership.user_id).update(assignee=None)
         membership.delete()
         if wants_json(request):

@@ -223,3 +223,19 @@ class ListAccess(TestCase):
         fruits.refresh_from_db()
         self.assertIsNone(fruits.assignee)
         self.assertEqual(fruits.items.get(), self.item)
+
+    def test_move_before_is_shared_and_scoped_to_destination(self):
+        self.share()
+        other = self.ls.items.create(name="Milk", position=1)
+        data = {"action": "move", "item": other.pk, "assignee": "", "before": self.item.pk}
+        self.client.post(self.detail, data)
+        self.client.post(self.detail, {"action": "buy", "item": other.pk})
+        self.client.force_login(self.owner)
+        self.assertEqual(list(self.ls.items.all()), [other, self.item])
+        data["assignee"] = self.owner.username
+        self.assertEqual(self.client.post(self.detail, data).status_code, 404)
+        other.refresh_from_db()
+        self.assertIsNone(other.assignee)
+        foreign = ShoppingList.objects.create(owner=self.owner, name="Elsewhere")
+        data.update(assignee="", before=foreign.items.create(name="Tea").pk)
+        self.assertEqual(self.client.post(self.detail, data).status_code, 404)

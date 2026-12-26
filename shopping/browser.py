@@ -260,3 +260,36 @@ class ShoppingFlow(StaticLiveServerTestCase):
                 self.assertEqual(page.locator(".entry .count").inner_text(), "1/2")
             finally:
                 browser.close()
+
+    def test_reorder_items(self):
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(channel="chrome", headless=True)
+            try:
+                page = self.signup(browser, "andy", 375)
+                page.get_by_label("New list name").fill("Weekend")
+                page.get_by_text("Create list").click()
+                root = page.locator('.basket[data-assignee=""]')
+                root.get_by_label("Sublist name").fill("Fruit")
+                root.get_by_text("+ Sublist").click()
+                fruit = root.locator(".sublist")
+                fruit.wait_for()
+                for name in ["Apple", "Banana", "Pear"]:
+                    fruit.get_by_label("Item in Fruit").fill(name)
+                    fruit.get_by_text("Add item", exact=True).click()
+                    fruit.get_by_role("checkbox", name=name).wait_for()
+                apple = fruit.get_by_label("Move Apple", exact=True)
+                pear = fruit.get_by_label("Move Pear", exact=True)
+                self.touch_drag(page, pear, apple)
+                fruit.locator('.item:first-of-type [aria-label="Move Pear"]').wait_for()
+                page.set_viewport_size({"width": 1280, "height": 900})
+                pear.drag_to(apple)
+                fruit.locator('.item:first-of-type [aria-label="Move Apple"]').wait_for()
+                with page.expect_response(lambda r: r.request.method == "POST"):
+                    fruit.get_by_role("checkbox", name="Apple").click()
+                page.reload()
+                fruit.wait_for()
+                self.assertEqual(fruit.locator(".edit").evaluate_all(
+                    "rows => rows.map(row => row.dataset.name)"
+                ), ["Apple", "Pear", "Banana"])
+            finally:
+                browser.close()

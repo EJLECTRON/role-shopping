@@ -279,6 +279,8 @@ summary { font-weight: 650; color: var(--green); cursor: pointer; display: flex;
 .grip { touch-action: none; cursor: grab; color: var(--muted); user-select: none; display: grid; place-items: center }
 .grip:hover { color: var(--green); background: var(--mint); border-radius: 8px }
 .dragging { opacity: .4 }
+.insert-before { box-shadow: inset 0 3px var(--green) }
+.insert-after { box-shadow: inset 0 -3px var(--green) }
 .board .drop-target { outline: 3px dashed var(--green); background: var(--mint) }
 .drag-preview {
   pointer-events: none;
