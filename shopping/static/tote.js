@@ -20,15 +20,49 @@ if (board) enableAssignments(board);
 function enableAssignments(board) {
   const dialog = document.querySelector("#move");
   const assignment = document.querySelector("#assignment");
-  const destinations = () => Array.from(assignment.querySelectorAll("button"));
+  const choices = assignment.querySelector(".destinations");
   let drag;
   let suppressClick = false;
 
+  function label(row) {
+    return row.matches(".sublist") ? row.querySelector(".sublist-title").textContent :
+      row.querySelector(".edit").dataset.name;
+  }
+
+  function canMove(row, target) {
+    if (!target || row.parentElement.closest(".sublist, .basket") === target) return false;
+    return row.matches(".item") || target.matches(".basket");
+  }
+
+  // Build choices from the current board so new, renamed and moved sublists
+  // are available immediately. Drag and tap use the same destination rules.
   function prepareMove(row) {
-    assignment.elements.namedItem("item").value = row.elements.namedItem("item").value;
-    for (const button of destinations()) {
-      button.disabled = button.value === row.closest(".basket").dataset.assignee;
+    const grouped = row.matches(".sublist");
+    assignment.querySelector("[name=action]").value = grouped ? "move-sublist" : "move";
+    const source = assignment.querySelector("[name=item], [name=source]");
+    source.name = grouped ? "source" : "item";
+    source.value = grouped ? row.dataset.sublist : row.elements.namedItem("item").value;
+    choices.replaceChildren();
+    const buttons = new Map();
+    for (const target of board.querySelectorAll(grouped ? ".basket" : ".basket, .sublist")) {
+      const button = document.createElement("button");
+      const username = target.closest(".basket").dataset.assignee;
+      const person = username ? "@" + username + (username === board.dataset.viewer ? " (you)" : "") : "Unassigned";
+      if (target.matches(".sublist")) {
+        button.name = "sublist";
+        button.value = target.dataset.sublist;
+        button.textContent = label(target);
+        button.setAttribute("aria-label", person + " / " + label(target));
+      } else {
+        button.name = "assignee";
+        button.value = username;
+        button.textContent = person;
+      }
+      button.disabled = !canMove(row, target);
+      choices.append(button);
+      buttons.set(target, button);
     }
+    return buttons;
   }
 
   board.addEventListener("click", event => {
@@ -38,8 +72,10 @@ function enableAssignments(board) {
     }
     const grip = event.target.closest(".grip");
     if (!grip) return;
-    prepareMove(grip.form);
-    dialog.querySelector("h2").textContent = "Move " + grip.form.querySelector(".check").innerText.replace(/^✓/, "").trim();
+    event.preventDefault();
+    const row = grip.closest(".item, .sublist");
+    prepareMove(row);
+    dialog.querySelector("h2").textContent = "Move " + label(row);
     dialog.showModal();
   });
 
@@ -50,15 +86,15 @@ function enableAssignments(board) {
     if (!handle) return;
     handle.setPointerCapture(event.pointerId);
     drag = {
-      id: event.pointerId, row: handle.form,
+      id: event.pointerId, row: handle.closest(".item, .sublist"),
       startX: event.clientX, startY: event.clientY,
     };
   });
 
   function highlightTarget() {
-    const target = document.elementFromPoint(drag.x, drag.y)?.closest(".basket");
+    const target = document.elementFromPoint(drag.x, drag.y)?.closest(".sublist, .basket");
     drag.target?.classList.remove("drop-target");
-    drag.target = target?.contains(drag.row) ? null : target;
+    drag.target = canMove(drag.row, target) ? target : null;
     drag.target?.classList.add("drop-target");
   }
 
@@ -86,7 +122,7 @@ function enableAssignments(board) {
       suppressClick = true;
       drag.preview = document.createElement("div");
       drag.preview.className = "drag-preview";
-      drag.preview.textContent = drag.row.querySelector(".check").innerText;
+      drag.preview.textContent = label(drag.row);
       document.body.append(drag.preview);
       drag.row.classList.add("dragging");
       scrollAtEdge();
@@ -105,8 +141,8 @@ function enableAssignments(board) {
     row.classList.remove("dragging");
     target?.classList.remove("drop-target");
     if (event?.type === "pointerup" && target) {
-      prepareMove(row);
-      assignment.requestSubmit(destinations().find(button => button.value === target.dataset.assignee));
+      const button = prepareMove(row).get(target);
+      if (button && !button.disabled) assignment.requestSubmit(button);
     }
   }
 

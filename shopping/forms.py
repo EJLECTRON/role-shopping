@@ -2,7 +2,7 @@ from django import forms
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from django.contrib.auth.models import User
 
-from .models import Item, ShoppingList
+from .models import Item, ShoppingList, Sublist
 
 
 class UsernameField(forms.RegexField):
@@ -29,6 +29,12 @@ class LoginForm(AuthenticationForm):
 class ListForm(forms.ModelForm):
     class Meta:
         model = ShoppingList
+        fields = ["name"]
+
+
+class SublistForm(forms.ModelForm):
+    class Meta:
+        model = Sublist
         fields = ["name"]
 
 

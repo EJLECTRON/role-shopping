@@ -33,15 +33,37 @@ class Membership(models.Model):
         ]
 
 
+class Sublist(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    shopping_list = models.ForeignKey(
+        ShoppingList, related_name="sublists", on_delete=models.CASCADE
+    )
+    name = models.CharField(max_length=80)
+    assignee = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL)
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created"]
+
+
 class Item(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     shopping_list = models.ForeignKey(
         ShoppingList, related_name="items", on_delete=models.CASCADE
     )
     name = models.CharField(max_length=120)
+    sublist = models.ForeignKey(
+        Sublist, related_name="items", null=True, blank=True, on_delete=models.SET_NULL
+    )
     assignee = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL)
     bought = models.BooleanField(default=False)
     created = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["bought", "created"]
+        # A grouped item inherits its shopper from the sublist.
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(sublist=None) | Q(assignee=None), name="one_item_destination"
+            )
+        ]

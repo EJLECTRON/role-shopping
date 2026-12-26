@@ -3,7 +3,8 @@
   const workspace = document.querySelector(".workspace");
   const board = workspace.querySelector(".board");
   const unassigned = board.firstElementChild;
-  const assignment = document.querySelector("#assignment");
+  const sections = () => Array.from(board.querySelectorAll(".basket, .sublist"));
+  const foldId = section => section.id ? "#" + section.id : section.dataset.assignee;
   const alert = workspace.querySelector(".save-error");
   alert.querySelector("button").onclick = () => alert.hidden = true;
 
@@ -15,8 +16,8 @@
   const foldKey = `tote:folded:${board.dataset.viewer}:${location.pathname}`;
   try {
     const folded = new Set(JSON.parse(localStorage.getItem(foldKey) || "[]"));
-    for (const basket of board.children) {
-      if (folded.has(basket.dataset.assignee) && !basket.querySelector("[autofocus], :target")) {
+    for (const basket of sections()) {
+      if (folded.has(foldId(basket)) && !basket.querySelector("[autofocus], :target")) {
         basket.open = false;
       }
     }
@@ -25,11 +26,13 @@
   }
 
   function updateFolds() {
-    const closed = Array.from(board.children).filter(basket => !basket.open);
-    foldAll.textContent = closed.length === board.childElementCount ? "Expand all" : "Collapse all";
+    const closed = sections().filter(basket => !basket.open);
+    const expand = !board.querySelector(".basket[open]");
+    foldAll.textContent = expand ? "Expand all" : "Collapse all";
+    foldAll.toggleAttribute("data-expand", expand);
     try {
       if (closed.length) {
-        localStorage.setItem(foldKey, JSON.stringify(closed.map(basket => basket.dataset.assignee)));
+        localStorage.setItem(foldKey, JSON.stringify(closed.map(foldId)));
       } else {
         localStorage.removeItem(foldKey);
       }
@@ -40,8 +43,8 @@
 
   foldAll.hidden = false;
   foldAll.addEventListener("click", () => {
-    const expand = !board.querySelector("[open]");
-    for (const basket of board.children) basket.open = expand;
+    const expand = !board.querySelector(".basket[open]");
+    for (const basket of sections()) basket.open = expand;
   });
   board.addEventListener("toggle", updateFolds, true);
   updateFolds();
@@ -50,14 +53,25 @@
     const total = board.querySelectorAll(".item").length;
     const bought = board.querySelectorAll(".item.done").length;
     workspace.querySelector(".meta span").textContent = `${bought} of ${total} bought`;
+    const progress = workspace.querySelector(".list-progress");
+    progress.max = total || 1;
+    progress.value = bought;
     return total;
+  }
+
+  function updateSection(section) {
+    const total = section.querySelectorAll(".item").length;
+    const bought = section.querySelectorAll(".item.done").length;
+    const counter = section.querySelector(":scope > summary .count");
+    counter.textContent = `${bought}/${total}`;
+    counter.title = `${bought} of ${total} bought`;
+    counter.setAttribute("aria-label", counter.title);
+    counter.style.setProperty("--progress", (total ? Math.round(100 * bought / total) : 0) + "%");
   }
 
   function updateCounts() {
     const total = updateProgress();
-    for (const basket of board.children) {
-      basket.querySelector(".count").textContent = basket.querySelectorAll(".item").length;
-    }
+    sections().forEach(updateSection);
     unassigned.querySelector(".drop-hint").textContent = total ?
       "Drop here to unassign" : "Add your first item above";
     const memberCount = workspace.querySelector(".member-count");
@@ -72,6 +86,9 @@
     control.setAttribute("aria-checked", String(bought));
     control.querySelector("span").textContent = bought ? "✓" : "";
     updateProgress();
+    updateSection(row.closest(".basket"));
+    const sublist = row.closest(".sublist");
+    if (sublist) updateSection(sublist);
   }
 
   board.addEventListener("click", event => {
@@ -98,17 +115,44 @@
 
   function applyChange(action, form, data, result) {
     switch (action) {
-      case "add":
-        unassigned.insertAdjacentHTML("beforeend", result.html);
+      case "add": {
+        const target = form.closest(".sublist") || unassigned;
+        target.querySelector(".loose").insertAdjacentHTML("beforeend", result.html);
         break;
+      }
+      case "create-sublist":
+        form.closest(".basket").querySelector(".sublists").insertAdjacentHTML("beforeend", result.html);
+        break;
+      case "rename-sublist": {
+        const section = form.closest(".sublist");
+        section.querySelector(".sublist-title").textContent = result.name;
+        section.querySelector(".grip").setAttribute("aria-label", "Move sublist " + result.name);
+        section.querySelector(".sublist-add [name=name]").setAttribute("aria-label", "Item in " + result.name);
+        break;
+      }
+      case "ungroup": {
+        const section = form.closest(".sublist");
+        section.closest(".basket").querySelector(".loose").append(...section.querySelectorAll(".item"));
+        section.remove();
+        updateFolds();
+        break;
+      }
       case "edit":
         form.outerHTML = result.html;
         break;
       case "remove":
         form.remove();
         break;
-      case "move":
-        basketFor(data.get("assignee")).append(document.getElementById("item-" + data.get("item")));
+      case "move": {
+        const target = data.has("sublist") ? document.getElementById("sublist-" + data.get("sublist")) :
+          basketFor(data.get("assignee"));
+        target.querySelector(".loose").append(document.getElementById("item-" + data.get("item")));
+        break;
+      }
+      case "move-sublist":
+        basketFor(data.get("assignee")).querySelector(".sublists").append(
+          document.getElementById("sublist-" + data.get("source"))
+        );
         break;
       case "rename":
         workspace.querySelector("h1").textContent = result.name;
@@ -118,23 +162,16 @@
         if (basketFor(result.username)) break;
         workspace.querySelector(".sharing").insertAdjacentHTML("beforeend", result.member);
         board.insertAdjacentHTML("beforeend", result.basket);
-        const choice = document.createElement("button");
-        choice.name = "assignee";
-        choice.value = result.username;
-        choice.textContent = "@" + result.username;
-        assignment.append(choice);
         updateFolds();
         break;
       }
       case "revoke": {
         const basket = basketFor(data.get("username"));
-        unassigned.append(...basket.querySelectorAll(".item"));
+        unassigned.querySelector(".loose").append(...basket.querySelectorAll(":scope > .loose > .item"));
+        unassigned.querySelector(".sublists").append(...basket.querySelectorAll(".sublist"));
         basket.remove();
         updateFolds();
         form.remove();
-        for (const button of assignment.querySelectorAll("button")) {
-          if (button.value === data.get("username")) button.remove();
-        }
         break;
       }
     }
@@ -179,7 +216,7 @@
       if (!checks.has(form)) checks.set(form, {saved: form.classList.contains("done"), pending: 0});
       checks.get(form).pending++;
       tick(form, action === "buy");
-    } else if (action === "move") {
+    } else if (action === "move" || action === "move-sublist") {
       document.querySelector("#move").close();
     } else {
       form.setAttribute("aria-busy", "true");
@@ -194,8 +231,8 @@
         } else {
           applyChange(action, form, data, result);
           if (input && input.value === data.get(input.name)) {
-            if (action === "add" || action === "share") input.value = "";
-            if (action === "rename") input.value = result.name;
+            if (["add", "share", "create-sublist"].includes(action)) input.value = "";
+            if (action === "rename" || action === "rename-sublist") input.value = result.name;
           }
         }
       } catch (error) {

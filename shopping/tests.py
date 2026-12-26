@@ -173,3 +173,53 @@ class ListAccess(TestCase):
         self.assertContains(self.client.get("/"), "Party")
         self.client.post(manage, {"action": "delete"})
         self.assertFalse(ShoppingList.objects.filter(pk=created.pk).exists())
+
+    def test_move_group_and_ungroup(self):
+        self.share()
+        self.client.post(self.detail, {"action": "create-sublist", "name": "Fruits"})
+        fruits = self.ls.sublists.get()
+        self.client.post(self.detail, {"action": "add", "sublist": fruits.pk, "name": "Plums"})
+        self.client.post(self.detail, {"action": "buy", "item": self.item.pk})
+        self.client.post(self.detail, {"action": "move", "item": self.item.pk, "sublist": fruits.pk})
+        self.client.post(self.detail, {"action": "move-sublist", "source": fruits.pk, "assignee": "sam"})
+        fruits.refresh_from_db()
+        self.assertEqual(fruits.assignee, self.owner)
+        self.assertEqual(fruits.items.count(), 2)
+        self.client.post(self.detail, {"action": "ungroup", "source": fruits.pk})
+        self.assertFalse(self.ls.sublists.exists())
+        self.assertEqual(self.ls.items.filter(assignee=self.owner, sublist=None).count(), 2)
+        self.item.refresh_from_db()
+        self.assertTrue(self.item.bought)
+
+    def test_sublists_are_flat_and_scoped(self):
+        self.share()
+        fruits = self.ls.sublists.create(name="Fruits")
+        private = ShoppingList.objects.create(owner=self.owner, name="Other")
+        foreign = private.sublists.create(name="Private")
+        for data in [
+            {"action": "create-sublist", "name": "More", "sublist": fruits.pk},
+            {"action": "move-sublist", "source": fruits.pk, "sublist": fruits.pk},
+            {"action": "move", "item": self.item.pk, "assignee": "sam", "sublist": fruits.pk},
+        ]:
+            self.assertEqual(self.client.post(self.detail, data).status_code, 400)
+        for data in [
+            {"action": "add", "name": "Tea", "sublist": foreign.pk},
+            {"action": "move", "item": self.item.pk, "sublist": foreign.pk},
+            {"action": "move-sublist", "source": fruits.pk, "assignee": "stranger"},
+            {"action": "ungroup", "source": foreign.pk},
+            {"action": "rename-sublist", "source": foreign.pk, "name": "Test"},
+        ]:
+            self.assertEqual(self.client.post(self.detail, data).status_code, 404)
+        self.assertEqual(self.ls.sublists.count(), 1)
+        self.assertEqual(private.sublists.get().name, "Private")
+
+    def test_revocation_preserves_grouped_items(self):
+        self.share()
+        fruits = self.ls.sublists.create(name="Fruits", assignee=self.other)
+        self.item.sublist = fruits
+        self.item.save()
+        self.client.force_login(self.owner)
+        self.client.post(self.manage, {"action": "revoke", "username": "jo"})
+        fruits.refresh_from_db()
+        self.assertIsNone(fruits.assignee)
+        self.assertEqual(fruits.items.get(), self.item)

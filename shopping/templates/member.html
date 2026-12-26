@@ -2,5 +2,5 @@
   {% csrf_token %}
   <strong>{{ member.username }}</strong>
   <input type="hidden" name="username" value="{{ member.username }}">
-  <button class="link danger" name="action" value="revoke">Revoke</button>
+  <button class="primary danger" name="action" value="revoke">Revoke</button>
 </form>

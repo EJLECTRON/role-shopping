@@ -7,7 +7,7 @@
     <a href="{% url 'detail' list.pk %}#item-{{ item.pk }}">Cancel</a>
   {% else %}
     <button type="button" class="grip" aria-label="Move {{ item.name }}" aria-haspopup="dialog" title="Drag or choose a person">
-      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01" stroke-width="3.5"/></svg>
+      {% include "grip.html" %}
     </button>
     <button class="check" name="action" value="{% if item.bought %}restore{% else %}buy{% endif %}" role="checkbox" aria-checked="{{ item.bought|yesno:'true,false' }}">
       <span aria-hidden="true">{% if item.bought %}✓{% endif %}</span>{{ item.name }}

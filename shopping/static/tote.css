@@ -43,7 +43,7 @@ input:focus { border-color: var(--green) }
   font-weight: 650;
   overflow-wrap: anywhere;
 }
-.primary:hover { background: #0e4b37 }
+.primary:hover { background-color: #0e4b37 }
 svg {
   width: 21px;
   height: 21px;
@@ -100,7 +100,7 @@ label { display: block; font-size: .95rem; font-weight: 600; margin: 22px 0 8px 
 .switch { margin-top: 28px; text-align: center; font-size: .96rem }
 .switch a { margin-left: 3px; text-decoration: none }
 .switch a:hover { text-decoration: underline }
-.errorlist, [role=alert], .danger, .remove:hover { color: var(--danger) }
+.errorlist, [role=alert] { color: var(--danger) }
 .errorlist { margin: 8px 0; padding-left: 1.4em; list-style: disc; font-size: .9rem }
 .signup-errors a { color: inherit }
 .signup-errors li + li { margin-top: 6px }
@@ -113,16 +113,39 @@ nav { justify-content: space-between; padding: 16px 0 }
 nav form { min-width: 0; gap: 22px }
 nav span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 nav button, .row > span { flex-shrink: 0 }
+nav .sign-out {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 8px 13px;
+  font-size: .94rem;
+  white-space: nowrap;
+}
 .workspace { padding: 54px 0 100px }
 .back { text-decoration: none; display: inline-block; margin-bottom: 16px }
-.meta { margin: 10px 0 20px }
+.meta { margin: 10px 0; font-variant-numeric: tabular-nums }
+.list-progress {
+  display: block;
+  appearance: none;
+  border: none;
+  border-radius: 6px;
+  overflow: hidden;
+  width: 100%;
+  height: 7px;
+  background: #dcebe2;
+  accent-color: var(--green);
+}
+.list-progress::-webkit-progress-bar { background: #dcebe2 }
+.list-progress::-webkit-progress-value { background: var(--green); border-radius: 6px }
+.list-progress::-moz-progress-bar { background: var(--green); border-radius: 6px }
 .add { margin: 28px 0 }
 .entry, .item { border-bottom: 1px solid #dfe7df; padding: 7px 0 }
 .entry { padding: 20px 0; text-decoration: none; color: inherit }
 .entry:hover { color: var(--green); text-decoration: none; background: #edf8ef }
 .entry div, .share strong, .check { flex: 1; min-width: 0; overflow-wrap: anywhere }
 .entry strong, .check { font-size: 1.15rem }
-.entry small, .entry span { font-weight: 400; color: var(--muted) }
+.entry small { font-weight: 400; color: var(--muted) }
 .empty { padding: 44px 0; text-align: center }
 .empty h2 { margin: 24px 0 10px }
 .check { text-align: left; min-height: 48px }
@@ -138,7 +161,13 @@ nav button, .row > span { flex-shrink: 0 }
 .check:hover span { border-color: var(--green) }
 .done .check { text-decoration: line-through; color: var(--muted) }
 .done .check span { background: var(--green); border-color: var(--green); color: white }
-.edit, .remove { width: 44px; min-height: 44px; justify-content: center; color: var(--muted) }
+.edit, .remove {
+  min-height: 44px;
+  justify-content: center;
+  border: 3px solid transparent;
+  border-radius: 11px;
+  background-clip: padding-box;
+}
 .workspace > details {
   margin-top: 16px;
   padding: 0 16px;
@@ -159,7 +188,7 @@ summary::after {
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
 }
-details[open] summary::after { transform: rotate(225deg); margin-bottom: -4px }
+details[open] > summary::after { transform: rotate(225deg); margin-bottom: -4px }
 summary { font-weight: 650; color: var(--green); cursor: pointer; display: flex; align-items: center; gap: 10px; list-style: none; padding: 14px 0 }
 .workspace > details form { margin-top: 14px }
 .share { flex-wrap: wrap }
@@ -167,6 +196,22 @@ summary { font-weight: 650; color: var(--green); cursor: pointer; display: flex;
 .row input:not([type=hidden]) { flex: 1 1 0; width: 0 }
 .row .link { flex: none }
 .hint { justify-content: space-between; font-size: .94rem; margin-bottom: 14px }
+#fold-all {
+  min-height: 44px;
+  padding: 8px 13px;
+  white-space: nowrap;
+}
+#fold-all::after {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 2px 0 10px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(225deg);
+}
+#fold-all[data-expand]::after { transform: translateY(-3px) rotate(45deg) }
 .board { display: grid; align-items: start; gap: 18px; grid-template-columns: repeat(2, minmax(0, 1fr)) }
 .basket {
   min-width: 0;
@@ -199,7 +244,25 @@ summary { font-weight: 650; color: var(--green); cursor: pointer; display: flex;
 }
 .basket:nth-child(3n) .avatar { background: #ffe4ba; color: #724015 }
 .basket:nth-child(3n+1) .avatar { background: #d7e8ff; color: #274c76 }
-.count { margin-left: auto; font-size: .94rem; color: var(--muted) }
+.count {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  font-size: .92rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  color: var(--green);
+}
+.count::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: conic-gradient(var(--green) var(--progress), #bfd7ca 0);
+  mask: radial-gradient(circle, transparent 40%, black 44%);
+}
 .drop-hint {
   text-align: center;
   border: 1px dashed #b6ccc2;
@@ -214,9 +277,9 @@ summary { font-weight: 650; color: var(--green); cursor: pointer; display: flex;
 .item .check { gap: 8px; font-size: 1rem; user-select: none }
 .grip, .remove, .edit { flex: none; width: 44px }
 .grip { touch-action: none; cursor: grab; color: var(--muted); user-select: none; display: grid; place-items: center }
-.grip:hover, .edit:hover { color: var(--green); background: var(--mint); border-radius: 8px }
+.grip:hover { color: var(--green); background: var(--mint); border-radius: 8px }
 .dragging { opacity: .4 }
-.basket.drop-target { outline: 3px dashed var(--green); background: var(--mint) }
+.board .drop-target { outline: 3px dashed var(--green); background: var(--mint) }
 .drag-preview {
   pointer-events: none;
   position: fixed;
@@ -240,6 +303,7 @@ dialog {
   overflow-wrap: anywhere;
 }
 dialog::backdrop { background: #12392e66 }
+#move form[method="dialog"] { align-items: flex-start; margin-bottom: 12px }
 dialog h2 { font-size: 1.35rem; flex: 1 }
 #assignment button {
   display: block;
@@ -269,7 +333,11 @@ dialog h2 { font-size: 1.35rem; flex: 1 }
   nav form { gap: 12px }
 }
 
-.basket:has(.item) .drop-hint,
+@media (max-width: 480px) {
+  .row.hint { flex-direction: column; align-items: stretch; gap: 12px }
+}
+
+.loose:has(.item) .drop-hint,
 .editing :is(.grip, .check, .edit, .remove) { display: none }
 .save-error:not([hidden]) {
   display: flex;
@@ -288,7 +356,70 @@ dialog h2 { font-size: 1.35rem; flex: 1 }
   margin: 0;
 }
 .save-error span { flex: 1 }
-form[aria-busy=true] button { cursor: progress; opacity: .7 }
+form[aria-busy=true] button { cursor: progress }
 @media (prefers-reduced-motion: no-preference) {
   .check span { transition: background-color .12s, border-color .12s }
 }
+
+.new-sublist, .sublist-add, .sublist-tools { padding: 6px 10px }
+.new-sublist { border-top: 1px solid #dfe7df; margin-top: 6px }
+.board :is(.new-sublist, .sublist-add, .sublist-tools) input {
+  height: 44px;
+  padding: 0 10px;
+}
+.board .primary { min-height: 44px; padding: 8px 13px; font-size: .94rem }
+.sublist {
+  margin: 8px 4px;
+  border: 1px solid #b1ddc2;
+  background: #f5fcf7;
+  border-radius: 12px;
+}
+.sublist > summary {
+  gap: 6px;
+  padding: 3px 10px 3px 0;
+  font-size: 1rem;
+  color: var(--green);
+  background: #e4f5ea;
+  border-radius: 12px;
+}
+.sublist[open] > summary { border-radius: 12px 12px 0 0 }
+.sublist .drop-hint { padding: 9px; font-size: .9rem }
+.sublist-tools > summary {
+  min-height: 44px;
+  justify-content: space-between;
+  font-size: .94rem;
+  color: var(--green);
+  background: white;
+  border: 1px solid #8ebba6;
+  border-radius: 11px;
+  padding: 8px 12px;
+}
+.sublist-tools { padding: 3px 10px 10px }
+.sublist-tools form { margin-top: 10px }
+.sublist-tools .danger, .settings .danger { width: 100% }
+.primary.danger { background-color: var(--danger); color: white }
+.primary.danger:hover { background-color: #882615 }
+.item .remove { background-color: rgb(172 55 38 / 50%); color: #490d06 }
+.item .remove:hover { background-color: rgb(136 38 21 / 50%) }
+.primary:is([value="edit"], [value="rename"], [value="rename-sublist"]) {
+  background-color: #ffec9e;
+  color: #60450b;
+}
+.primary:is([value="edit"], [value="rename"], [value="rename-sublist"]):hover {
+  background-color: #ffdf69;
+}
+.item .edit { background-color: rgb(255 236 158 / 50%); color: #60450b }
+.item .edit:hover { background-color: rgb(255 223 105 / 50%) }
+.sublist :is(.grip, .cancel) {
+  background: #d9eee2;
+  color: var(--green);
+  border-radius: 11px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+.sublist :is(.grip, .cancel):hover { filter: brightness(.94) }
+.sublist .cancel { padding: 0 8px }
+.sublist .check { padding-left: 4px }
+.sublist .check span { border-color: var(--green) }
+#assignment button[name=sublist] { padding-left: 32px; color: var(--green) }
+#assignment button[name=sublist]::before { content: "↳ "; color: var(--muted) }

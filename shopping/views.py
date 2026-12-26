@@ -16,8 +16,8 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
 from django.views.generic import FormView
 
-from .forms import ItemForm, ListForm, LoginForm, ShareForm, SignupForm
-from .models import Item, ShoppingList
+from .forms import ItemForm, ListForm, LoginForm, ShareForm, SignupForm, SublistForm
+from .models import Item, ShoppingList, Sublist
 
 
 class AccountView:
@@ -71,7 +71,7 @@ def home(request):
         return redirect("home")
 
     lists = ShoppingList.accessible(request.user).select_related("owner").annotate(
-        remaining=Count("items", filter=Q(items__bought=False))
+        total=Count("items"), bought=Count("items", filter=Q(items__bought=True))
     ).order_by("name")
     return render(request, "home.html", {"lists": lists})
 
@@ -87,16 +87,69 @@ def list_error(request, shopping_list, message):
     return redirect("detail", pk=shopping_list.pk)
 
 
+def list_object(objects, value):
+    try:
+        pk = UUID(value or "")
+    except ValueError:
+        raise Http404
+    return get_object_or_404(objects, pk=pk)
+
+
+def shopper(shopping_list, username):
+    if not username:
+        return None
+    return get_object_or_404(shopping_list.participants(), username=username)
+
+
+def empty_basket(person):
+    return {"person": person, "items": [], "sublists": [], "count": 0, "bought": 0}
+
+
+def change_sublist(request, shopping_list):
+    data = request.POST
+    action = data["action"]
+    if data.get("sublist") or data.get("parent"):
+        return HttpResponseBadRequest("A sublist cannot contain other sublists.")
+    if action == "create-sublist":
+        sublist = Sublist(
+            shopping_list=shopping_list,
+            assignee=shopper(shopping_list, data.get("assignee")),
+        )
+    else:
+        sublist = list_object(shopping_list.sublists, data.get("source"))
+
+    result = {}
+    if action in ("create-sublist", "rename-sublist"):
+        form = SublistForm(data, instance=sublist)
+        if not form.is_valid():
+            return list_error(request, shopping_list, "Enter a sublist name of up to 80 characters.")
+        form.save()
+        result["name"] = sublist.name
+        if wants_json(request) and action == "create-sublist":
+            result["html"] = render_to_string(
+                "sublist.html", {"sublist": sublist, "list": shopping_list, "contents": [], "bought": 0}, request
+            )
+    elif action == "move-sublist":
+        if "assignee" not in data:
+            return HttpResponseBadRequest()
+        sublist.assignee = shopper(shopping_list, data["assignee"])
+        sublist.save(update_fields=["assignee"])
+    elif action == "ungroup":
+        shopping_list.items.filter(sublist=sublist).update(sublist=None, assignee=sublist.assignee)
+        sublist.delete()
+    else:
+        return HttpResponseBadRequest()
+    return JsonResponse(result) if wants_json(request) else redirect("detail", pk=shopping_list.pk)
+
+
 def change_items(request, shopping_list):
     action = request.POST.get("action")
     if action == "add":
         item = Item(shopping_list=shopping_list)
+        if request.POST.get("sublist"):
+            item.sublist = list_object(shopping_list.sublists, request.POST["sublist"])
     elif action in ("buy", "restore", "remove", "edit", "move"):
-        try:
-            item_id = UUID(request.POST.get("item", ""))
-        except ValueError:
-            raise Http404
-        item = get_object_or_404(shopping_list.items, pk=item_id)
+        item = list_object(shopping_list.items, request.POST.get("item"))
     else:
         return HttpResponseBadRequest()
 
@@ -109,14 +162,16 @@ def change_items(request, shopping_list):
             html = render_to_string("item.html", {"item": item, "list": shopping_list}, request)
             return JsonResponse({"html": html})
     elif action == "move":
-        username = request.POST.get("assignee")
-        if username is None:
+        # Choose exactly one destination. An empty assignee means Unassigned.
+        if ("assignee" in request.POST) == ("sublist" in request.POST):
             return HttpResponseBadRequest()
-        item.assignee = (
-            get_object_or_404(shopping_list.participants(), username=username)
-            if username else None
-        )
-        item.save(update_fields=["assignee"])
+        if "sublist" in request.POST:
+            item.sublist = list_object(shopping_list.sublists, request.POST["sublist"])
+            item.assignee = None
+        else:
+            item.sublist = None
+            item.assignee = shopper(shopping_list, request.POST["assignee"])
+        item.save(update_fields=["assignee", "sublist"])
         if not wants_json(request):
             return redirect(reverse("detail", args=[shopping_list.pk]) + f"#item-{item.pk}")
     elif action == "remove":
@@ -136,16 +191,31 @@ def detail(request, pk):
     if request.method == "POST":
         with transaction.atomic():
             shopping_list = get_object_or_404(ShoppingList.accessible(request.user), pk=pk)
+            if request.POST.get("action") in ("create-sublist", "rename-sublist", "move-sublist", "ungroup"):
+                return change_sublist(request, shopping_list)
             return change_items(request, shopping_list)
 
     shopping_list = get_object_or_404(ShoppingList.accessible(request.user), pk=pk)
     people = list(shopping_list.participants())
-    groups = {None: {"person": None, "items": []}}
-    for person in people:
-        groups[person.pk] = {"person": person, "items": []}
+    groups = {None: empty_basket(None)}
+    groups.update({person.pk: empty_basket(person) for person in people})
+    sublists = {}
+    for sublist in shopping_list.sublists.all():
+        group = groups.get(sublist.assignee_id, groups[None])
+        section = {"sublist": sublist, "contents": [], "bought": 0}
+        group["sublists"].append(section)
+        sublists[sublist.pk] = (group, section)
     items = list(shopping_list.items.all())
     for item in items:
-        groups.get(item.assignee_id, groups[None])["items"].append(item)
+        if item.sublist_id in sublists:
+            group, section = sublists[item.sublist_id]
+            section["contents"].append(item)
+            section["bought"] += item.bought
+        else:
+            group = groups.get(item.assignee_id, groups[None])
+            group["items"].append(item)
+        group["count"] += 1
+        group["bought"] += item.bought
     return render(request, "detail.html", {
         "list": shopping_list, "is_master": shopping_list.owner_id == request.user.pk,
         "groups": groups.values(), "total": len(items), "bought": sum(item.bought for item in items),
@@ -178,6 +248,7 @@ def manage(request, pk):
             shopping_list.memberships, user__username=request.POST.get("username")
         )
         shopping_list.items.filter(assignee=membership.user_id).update(assignee=None)
+        shopping_list.sublists.filter(assignee=membership.user_id).update(assignee=None)
         membership.delete()
         if wants_json(request):
             return JsonResponse({})
@@ -193,7 +264,9 @@ def manage(request, pk):
             return JsonResponse({
                 "username": person.username,
                 "member": render_to_string("member.html", {"member": person, "list": shopping_list}, request),
-                "basket": render_to_string("basket.html", {"group": {"person": person, "items": []}}, request),
+                "basket": render_to_string(
+                    "basket.html", {"group": empty_basket(person), "list": shopping_list}, request
+                ),
             })
     else:
         return HttpResponseBadRequest()

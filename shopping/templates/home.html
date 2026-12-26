@@ -13,7 +13,7 @@
         <strong>{{ list.name }}</strong>
         <small>{% if list.owner == user %}You are the list master{% else %}Shared by {{ list.owner.username }}{% endif %}</small>
       </div>
-      <span>{{ list.remaining }} left</span>
+      {% include "progress.html" with total=list.total bought=list.bought only %}
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
     </a>
   {% empty %}

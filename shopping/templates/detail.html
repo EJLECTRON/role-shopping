@@ -15,6 +15,7 @@
   <a class="back" href="{% url 'home' %}">‹ All lists</a>
   <h1>{{ list.name }}</h1>
   <div class="meta">{% if is_master %}List master · {% endif %}<span aria-live="polite">{{ bought }} of {{ total }} bought</span></div>
+  <progress class="list-progress" aria-label="Shopping progress" value="{{ bought }}" max="{{ total|default:1 }}"></progress>
   {% if is_master %}
     <details class="sharing" {% if request.GET.sharing %}open{% endif %}>
       <summary>
@@ -38,8 +39,8 @@
     <button class="primary" name="action" value="add">Add item</button>
   </form>
   <div class="row hint">
-    <p>Drag items by the dots or tap the dots to choose a shopper.</p>
-    <button type="button" class="link" id="fold-all" aria-controls="baskets" hidden>Collapse all</button>
+    <p>Drag items or sublists by the dots. Tap the dots to choose a destination.</p>
+    <button type="button" class="primary" id="fold-all" aria-controls="baskets" hidden>Collapse all</button>
   </div>
   <div class="board" id="baskets" data-viewer="{{ user.username }}">
     {% for group in groups %}
@@ -49,17 +50,13 @@
   <dialog id="move" aria-labelledby="move-title">
     <form method="dialog" class="row">
       <h2 id="move-title">Move item</h2>
-      <button class="link">Cancel</button>
+      <button class="primary">Cancel</button>
     </form>
     <form method="post" action="{% url 'detail' list.pk %}" id="assignment">
       {% csrf_token %}
       <input type="hidden" name="action" value="move">
       <input type="hidden" name="item">
-      {% for group in groups %}
-        <button name="assignee" value="{{ group.person.username }}">
-          {% if group.person %}@{{ group.person.username }}{% if group.person == user %} (you){% endif %}{% else %}Unassigned{% endif %}
-        </button>
-      {% endfor %}
+      <div class="destinations"></div>
     </form>
   </dialog>
   <details class="settings">
@@ -74,7 +71,7 @@
     </form>
     <form method="post" action="{{ manage }}" data-confirm="Delete this list and all its items for everyone?">
       {% csrf_token %}
-      <button class="link danger" name="action" value="delete">Delete list for everyone</button>
+      <button class="primary danger" name="action" value="delete">Delete list for everyone</button>
     </form>
   </details>
 {% endblock %}

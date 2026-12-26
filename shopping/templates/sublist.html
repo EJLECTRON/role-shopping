@@ -1,0 +1,35 @@
+<details class="sublist" id="sublist-{{ sublist.pk }}" data-sublist="{{ sublist.pk }}" open>
+  <summary>
+    <button class="grip" type="button" aria-label="Move sublist {{ sublist.name }}" aria-haspopup="dialog">
+      {% include "grip.html" %}
+    </button>
+    <span class="sublist-title">{{ sublist.name }}</span>
+    {% include "progress.html" with total=contents|length bought=bought only %}
+  </summary>
+  <div class="loose">
+    {% for item in contents %}
+      {% include "item.html" %}
+    {% endfor %}
+    <p class="drop-hint">Drop items here</p>
+  </div>
+  <form method="post" class="row sublist-add" action="{% url 'detail' list.pk %}">
+    {% csrf_token %}
+    <input type="hidden" name="sublist" value="{{ sublist.pk }}">
+    <input name="name" maxlength="120" required aria-label="Item in {{ sublist.name }}" placeholder="New item">
+    <button class="primary" name="action" value="add">Add item</button>
+  </form>
+  <details class="sublist-tools">
+    <summary>Sublist settings</summary>
+    <form method="post" class="row" action="{% url 'detail' list.pk %}">
+      {% csrf_token %}
+      <input type="hidden" name="source" value="{{ sublist.pk }}">
+      <input name="name" maxlength="80" required aria-label="Rename sublist" value="{{ sublist.name }}">
+      <button class="primary" name="action" value="rename-sublist">Rename</button>
+    </form>
+    <form method="post" action="{% url 'detail' list.pk %}">
+      {% csrf_token %}
+      <input type="hidden" name="source" value="{{ sublist.pk }}">
+      <button class="primary danger" name="action" value="ungroup">Ungroup and keep items</button>
+    </form>
+  </details>
+</details>
