@@ -1,5 +1,5 @@
-<section class="basket" data-assignee="{{ group.person.username }}" aria-labelledby="basket-{{ group.person.username }}">
-  <h2 id="basket-{{ group.person.username }}">
+<details class="basket" data-assignee="{{ group.person.username }}" open>
+  <summary>
     {% if group.person %}
       <span class="avatar" aria-hidden="true">{{ group.person.username|first|upper }}</span>
       <span>@{{ group.person.username }}{% if group.person == user %} (you){% endif %}</span>
@@ -8,9 +8,9 @@
       Unassigned
     {% endif %}
     <span class="count">{{ group.items|length }}</span>
-  </h2>
+  </summary>
   {% for item in group.items %}
     {% include "item.html" %}
   {% endfor %}
   <p class="drop-hint">{% if group.person %}Drop items here{% elif total %}Drop here to unassign{% else %}Add your first item above{% endif %}</p>
-</section>
+</details>

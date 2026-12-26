@@ -11,6 +11,41 @@
     basket => basket.dataset.assignee === username
   );
 
+  const foldAll = document.querySelector("#fold-all");
+  const foldKey = `tote:folded:${board.dataset.viewer}:${location.pathname}`;
+  try {
+    const folded = new Set(JSON.parse(localStorage.getItem(foldKey) || "[]"));
+    for (const basket of board.children) {
+      if (folded.has(basket.dataset.assignee) && !basket.querySelector("[autofocus], :target")) {
+        basket.open = false;
+      }
+    }
+  } catch {
+    // Folding still works when browser storage is unavailable.
+  }
+
+  function updateFolds() {
+    const closed = Array.from(board.children).filter(basket => !basket.open);
+    foldAll.textContent = closed.length === board.childElementCount ? "Expand all" : "Collapse all";
+    try {
+      if (closed.length) {
+        localStorage.setItem(foldKey, JSON.stringify(closed.map(basket => basket.dataset.assignee)));
+      } else {
+        localStorage.removeItem(foldKey);
+      }
+    } catch {
+      // Keep the current view even if preferences cannot be saved.
+    }
+  }
+
+  foldAll.hidden = false;
+  foldAll.addEventListener("click", () => {
+    const expand = !board.querySelector("[open]");
+    for (const basket of board.children) basket.open = expand;
+  });
+  board.addEventListener("toggle", updateFolds, true);
+  updateFolds();
+
   function updateProgress() {
     const total = board.querySelectorAll(".item").length;
     const bought = board.querySelectorAll(".item.done").length;
@@ -88,12 +123,14 @@
         choice.value = result.username;
         choice.textContent = "@" + result.username;
         assignment.append(choice);
+        updateFolds();
         break;
       }
       case "revoke": {
         const basket = basketFor(data.get("username"));
         unassigned.append(...basket.querySelectorAll(".item"));
         basket.remove();
+        updateFolds();
         form.remove();
         for (const button of assignment.querySelectorAll("button")) {
           if (button.value === data.get("username")) button.remove();

@@ -139,14 +139,14 @@ nav button, .row > span { flex-shrink: 0 }
 .done .check { text-decoration: line-through; color: var(--muted) }
 .done .check span { background: var(--green); border-color: var(--green); color: white }
 .edit, .remove { width: 44px; min-height: 44px; justify-content: center; color: var(--muted) }
-details {
+.workspace > details {
   margin-top: 16px;
   padding: 0 16px;
   border-radius: 14px;
   background: #e4f5ea;
   border: 1px solid #b1ddc2;
 }
-details[open] { padding-bottom: 16px }
+.workspace > details[open] { padding-bottom: 16px }
 details.settings { background: #fff3d4; border-color: #eed59c }
 .settings summary { color: #704415 }
 summary::-webkit-details-marker { display: none }
@@ -161,13 +161,13 @@ summary::after {
 }
 details[open] summary::after { transform: rotate(225deg); margin-bottom: -4px }
 summary { font-weight: 650; color: var(--green); cursor: pointer; display: flex; align-items: center; gap: 10px; list-style: none; padding: 14px 0 }
-details form { margin-top: 14px }
+.workspace > details form { margin-top: 14px }
 .share { flex-wrap: wrap }
 .settings { margin-top: 38px }
 .row input:not([type=hidden]) { flex: 1 1 0; width: 0 }
 .row .link { flex: none }
-.hint { font-size: .94rem; margin-bottom: 14px }
-.board { display: grid; gap: 18px; grid-template-columns: repeat(2, minmax(0, 1fr)) }
+.hint { justify-content: space-between; font-size: .94rem; margin-bottom: 14px }
+.board { display: grid; align-items: start; gap: 18px; grid-template-columns: repeat(2, minmax(0, 1fr)) }
 .basket {
   min-width: 0;
   border: 1px solid var(--border);
@@ -177,15 +177,16 @@ details form { margin-top: 14px }
 }
 .basket:first-child, .basket:last-child:nth-child(even) { grid-column: 1 / -1 }
 .basket:first-child { background: #f2f6f3 }
-.basket h2 {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+.basket summary {
+  touch-action: manipulation;
+  color: var(--ink);
   padding: 10px;
   font: 650 1.1rem/1.35 "Segoe UI", "Noto Sans", sans-serif;
   letter-spacing: -.02em;
   overflow-wrap: anywhere;
 }
+.basket summary::after { margin-left: 4px; flex: none }
+.basket summary:hover { color: var(--green) }
 .avatar {
   background: var(--mint);
   color: var(--green);

@@ -72,6 +72,11 @@ function enableAssignments(board) {
     drag.frame = requestAnimationFrame(scrollAtEdge);
   }
 
+  // Prevent a drag from starting a fling that swallows the next tap.
+  board.addEventListener("touchmove", event => {
+    if (drag && event.cancelable) event.preventDefault();
+  }, {passive: false});
+
   board.addEventListener("pointermove", event => {
     if (event.pointerId !== drag?.id) return;
     drag.x = event.clientX;
